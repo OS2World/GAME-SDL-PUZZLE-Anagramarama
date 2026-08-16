@@ -8,6 +8,7 @@ clock runs out. Finding the original 7-letter word advances you to the next puzz
 - **ArcaOS/OS2 SDL2 port:** Martin Iturbide
 - **License:** GNU General Public License v2 or later
 
+![Anagramarama ScreenShot](/doc/Anagramarama.png)
 ---
 
 ## Requirements
