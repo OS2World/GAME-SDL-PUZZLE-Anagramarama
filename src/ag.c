@@ -69,9 +69,11 @@
 #include <time.h>
 #include <string.h>
 #include <assert.h>
-#include <SDL.h>
-#include <SDL_mixer.h>
-#include <SDL_image.h>
+#include <SDL3/SDL.h>
+#include "sdl3_mixer_compat.h"
+#include "sdl3_window_compat.h"
+#include "sdl3_render_compat.h"
+#include <SDL3_image/SDL_image.h>
 
 #include "dlb.h"
 #include "linked.h"
@@ -341,7 +343,7 @@ ShowBMP(const char *file, SDL_Renderer *screen)
 	SDLScale_RenderCopy(screen, image, NULL, &dest);
 
 	/* Update the changed portion of the screen */
-	SDL_FreeSurface(imageSurf);
+	SDL_DestroySurface(imageSurf);
 	SDL_DestroyTexture(image);
 }
 
@@ -378,17 +380,17 @@ displayAnswerBoxes(struct node* head, SDL_Renderer* screen)
 		outerrect.h = 16;
 		outerrect.x = 0;
 		outerrect.y = 0;
-		SDL_Surface *box = SDL_CreateRGBSurface(0,16,16,32,0,0,0,0);
-		SDL_FillRect(box, &outerrect,0);
+		SDL_Surface *box = SDL_CreateSurface(16,16,SDL_PIXELFORMAT_XRGB8888);
+		SDL_FillSurfaceRect(box, &outerrect,0);
 		innerrect.w = outerrect.w - 1;
 		innerrect.h = outerrect.h - 1;
 		innerrect.x = outerrect.x + 1;
 		innerrect.y = outerrect.y + 1;
-		SDL_FillRect(box, &innerrect,SDL_MapRGB(box->format,217,220,255));
+		SDL_FillSurfaceRect(box, &innerrect,SDL_MapSurfaceRGB(box,217,220,255));
 		answerBoxUnknown = SDL_CreateTextureFromSurface(screen, box);
-		SDL_FillRect(box, &innerrect,SDL_MapRGB(box->format,255,255,255));
+		SDL_FillSurfaceRect(box, &innerrect,SDL_MapSurfaceRGB(box,255,255,255));
 		answerBoxKnown = SDL_CreateTextureFromSurface(screen, box);
-		SDL_FreeSurface(box);
+		SDL_DestroySurface(box);
 	}
 	/* width and height are always the same */
 	outerrect.w = 16;
@@ -646,14 +648,14 @@ handleKeyboardEvent(SDL_Event *event, struct node* head,
     int keyedLetter;
 	int maxIndex = 0;
 
-	keyedLetter = event->key.keysym.sym;
+	keyedLetter = event->key.key;
 	
 
 	if (keyedLetter == SDLK_F1) {
 		if (fullscreen == 0)
-			SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP);
+			SDL_SetWindowFullscreen(window, true);
 		else
-			SDL_SetWindowFullscreen(window, 0);
+			SDL_SetWindowFullscreen(window, false);
 		fullscreen = !fullscreen;
 	}
 	else if (!gamePaused){
@@ -1407,10 +1409,11 @@ newGame(struct node** head, struct dlb_node* dlbHead,
 }
 
 static Uint32
-TimerCallback(Uint32 interval, void *param)
+TimerCallback(void *param, SDL_TimerID id, Uint32 interval)
 {
     SDL_UserEvent evt;
-    evt.type = SDL_USEREVENT;
+    SDL_zero(evt);
+    evt.type = SDL_EVENT_USER;
     evt.code = 0;
     evt.data1 = 0;
     evt.data2 = 0;
@@ -1553,7 +1556,7 @@ gameLoop(struct node **head, struct dlb_node *dlbHead,
 
 //		SDL_RenderPresent(screen);
 		while (SDL_WaitEvent(&event)) {
-			if (event.type == SDL_USEREVENT) {
+			if (event.type == SDL_EVENT_USER) {
                 timer_delay = anySpritesMoving(letters) ? 10 : 100;
 				SDL_SetRenderDrawColor(screen, 0, 0, 0, 255);
 				SDL_RenderClear(screen);
@@ -1562,22 +1565,19 @@ gameLoop(struct node **head, struct dlb_node *dlbHead,
                 moveSprites(&screen, letters, letterSpeed);
                 timer = SDL_AddTimer(timer_delay, TimerCallback, NULL);
                 break;
-            } else if (event.type == SDL_MOUSEBUTTONDOWN) {
+            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
 				SDLScale_MouseEvent(&event);
                 clickDetect(event.button.button, event.button.x,
                             event.button.y, screen, *head, letters);
-            } else if (event.type == SDL_KEYUP) {
+            } else if (event.type == SDL_EVENT_KEY_UP) {
                 handleKeyboardEvent(&event, *head, letters);
-            } else if (event.type == SDL_QUIT) {
+            } else if (event.type == SDL_EVENT_QUIT) {
                 done = 1;
                 break;
-			} else if (event.type == SDL_WINDOWEVENT) {
-				if ((event.window.event == SDL_WINDOWEVENT_RESIZED) || (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED))
-				{
+			} else if (event.type == SDL_EVENT_WINDOW_RESIZED) {
 					double scalew = event.window.data1 / 800.0;
 					double scaleh = event.window.data2 / 600.0;
 					SDLScale_Set(scalew, scaleh);
-				}
 			}
 			SDL_SetRenderDrawColor(screen, 0, 0, 0, 255);
 			SDL_RenderClear(screen);
@@ -1806,7 +1806,7 @@ main(int argc, char *argv[])
 
 	/* buffer sounds */
 	int audio_rate = MIX_DEFAULT_FREQUENCY;
-	Uint16 audio_format = AUDIO_S16;
+	Uint16 audio_format = SDL_AUDIO_S16LE;
 	int audio_channels = 1;
 	int audio_buffers = 256;
 
@@ -1836,20 +1836,20 @@ main(int argc, char *argv[])
         exit(1);
     }
 
-	if (SDL_Init(SDL_INIT_AUDIO|SDL_INIT_VIDEO|SDL_INIT_TIMER) < 0){
+	if (!SDL_Init(SDL_INIT_AUDIO|SDL_INIT_VIDEO)){
 		Error("Unable to init SDL: %s", SDL_GetError());
 		exit(1);
 	}
 
 	atexit(SDL_Quit);
 
-	window = SDL_CreateWindow("Anagramarama", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 800, 600, SDL_WINDOW_RESIZABLE);
+	window = CompatCreateWindow("Anagramarama", 800, 600, 0, SDL_WINDOW_RESIZABLE);
 	if (window == NULL)
 	{
 		Error("Unable to set 800x600 video: %s", SDL_GetError());
 		exit(1);
 	}
-	SDL_Renderer *renderer = SDL_CreateRenderer(window, -1, 0);
+	SDL_Renderer *renderer = CompatCreateRenderer(window);
 	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 	SDL_RenderClear(renderer);
 	SDL_RenderPresent(renderer);
@@ -1865,19 +1865,19 @@ main(int argc, char *argv[])
 	strcpy(txt, language);
 	SDL_Surface *backgroundSurf = IMG_Load(strcat(txt,"images/background.png"));
 	backgroundTex = SDL_CreateTextureFromSurface(renderer, backgroundSurf);
-	SDL_FreeSurface(backgroundSurf);
+	SDL_DestroySurface(backgroundSurf);
 	strcpy(txt, language);
 	SDL_Surface *letterSurf = IMG_Load(strcat(txt,"images/letterBank.png"));
 	letterBank = SDL_CreateTextureFromSurface(renderer, letterSurf);
-	SDL_FreeSurface(letterSurf);
+	SDL_DestroySurface(letterSurf);
 	strcpy(txt, language);
 	SDL_Surface *smallLetterSurf = IMG_Load(strcat(txt,"images/smallLetterBank.png"));
 	smallLetterBank = SDL_CreateTextureFromSurface(renderer, smallLetterSurf);
-	SDL_FreeSurface(smallLetterSurf);
+	SDL_DestroySurface(smallLetterSurf);
 	strcpy(txt, language);
 	SDL_Surface *numberSurf = IMG_Load(strcat(txt,"images/numberBank.png"));
 	numberBank = SDL_CreateTextureFromSurface(renderer, numberSurf);
-	SDL_FreeSurface(numberSurf);
+	SDL_DestroySurface(numberSurf);
 	/* load locale specific configuration */
 	strcpy(txt, language);
 	loadConfig(strcat(txt, "config.ini"));

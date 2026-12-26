@@ -20,8 +20,9 @@
  *  	 12 Weston Terrace, West Kilbride, KA23 9JX.  Scotland.
  */
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include "sdlscale.h"
+#include "sdl3_render_compat.h"
 
 static double scalew = 1;
 static double scaleh = 1;
@@ -40,10 +41,10 @@ void SDLScale_RenderCopy(SDL_Renderer *renderer, SDL_Texture *texture, const SDL
 		dstreal.y = dstrect->y * scaleh;
 		dstreal.h = dstrect->h * scaleh;
 		dstreal.w = dstrect->w * scalew;
-		SDL_RenderCopy(renderer, texture, srcrect, &dstreal);
+		CompatRenderCopy(renderer, texture, srcrect, &dstreal);
 	}
 	else
-		SDL_RenderCopy(renderer, texture, srcrect, dstrect);
+		CompatRenderCopy(renderer, texture, srcrect, dstrect);
 }
 
 void SDLScale_Set(double w, double h)

@@ -1,15 +1,17 @@
-# Makefile.os2 -- Anagramarama for ArcaOS/OS2, GCC 9.2/kLIBC + SDL2
+# Makefile.os2 -- Anagramarama for ArcaOS/OS2, GCC 9.2/kLIBC + SDL3
+# SDL3DIR points to the SDL3 for OS/2 build tree.
+SDL3DIR ?= ../../../LIBs/LIB-SDL3
 
 CC      = gcc
-CFLAGS  = -O2 -Wall -Wno-unused-variable \
-          -I. -I/@unixroot/usr/include -I/@unixroot/usr/include/SDL2 \
+CFLAGS  = -O2 -mstackrealign -Wall -Wno-unused-variable \
+          -I. -I/@unixroot/usr/include -I$(SDL3DIR)/sdl3/include \
+          -I$(SDL3DIR)/addons/image/include -I$(SDL3DIR)/addons/mixer/include \
           -DIS_OS2_HOST
 
 LDFLAGS = -Zomf -Zhigh-mem -Zmap
 
-LIBS    = /@unixroot/usr/lib/SDL2_dll.a \
-          /@unixroot/usr/lib/SDL2_image_dll.a \
-          /@unixroot/usr/lib/SDL2_mixer_dll.a
+LIBS    = $(SDL3DIR)/addons/out/sdl3img.a $(SDL3DIR)/addons/out/sdl3mix.a \
+          $(SDL3DIR)/package/out/sdl3.a
 
 TARGET  = ../anagramarama.exe
 
@@ -19,11 +21,15 @@ SRCS = \
     dlb.c \
     linked.c \
     sdlscale.c \
-    sprite.c
+    sprite.c \
+    sdl3_mixer_compat.c
 
 OBJS = $(SRCS:.c=.obj)
 
-all: $(TARGET)
+all: $(TARGET) dlls
+
+dlls:
+	cp $(SDL3DIR)/sdl3.dll $(SDL3DIR)/addons/sdl3img.dll $(SDL3DIR)/addons/sdl3mix.dll ..
 
 $(TARGET): $(OBJS) anagramarama.def
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(LIBS) anagramarama.def
@@ -35,4 +41,4 @@ clean:
 	-rm -f *.obj *.d
 	-rm -f $(TARGET) anagramarama.map
 
-.PHONY: all clean
+.PHONY: all clean dlls
