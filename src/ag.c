@@ -141,6 +141,7 @@ int winGame = 0;
 int letterSpeed = LETTER_FAST;
 
 int fullscreen = 0;
+static int swallowReturn = 0;
 SDL_Window *window;
 
 /* Graphics cache */
@@ -1569,6 +1570,19 @@ gameLoop(struct node **head, struct dlb_node *dlbHead,
 				SDLScale_MouseEvent(&event);
                 clickDetect(event.button.button, event.button.x,
                             event.button.y, screen, *head, letters);
+            } else if (event.type == SDL_EVENT_KEY_DOWN &&
+                       (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER) &&
+                       (event.key.mod & SDL_KMOD_ALT)) {
+                /* Alt+Enter toggles full screen; releasing Enter must not submit the word */
+                if (!event.key.repeat) {
+                    fullscreen = !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN);
+                    SDL_SetWindowFullscreen(window, fullscreen != 0);
+                    SDL_SyncWindow(window);
+                }
+                swallowReturn = 1;
+            } else if (event.type == SDL_EVENT_KEY_UP && swallowReturn &&
+                       (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER)) {
+                swallowReturn = 0;
             } else if (event.type == SDL_EVENT_KEY_UP) {
                 handleKeyboardEvent(&event, *head, letters);
             } else if (event.type == SDL_EVENT_QUIT) {
